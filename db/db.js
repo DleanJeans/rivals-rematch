@@ -252,8 +252,16 @@
     const box = $('tab-lobbies'); box.textContent = '';
     const byUid = {}; data.all.forEach((p) => { byUid[p.uid] = p; });       // includes you, unlike the players tab
     if (!data.games.length) { box.appendChild(el('p', 'dim', 'No lobbies recorded yet.')); return; }
-    box.appendChild(el('p', 'dim hint', 'Click a lobby to see both teams.'));
-    data.games.slice().reverse().slice(0, 60).forEach((g) => {
+    const mineOnly = !!data.settings.lobbyMineOnly, selfUid = data.settings.selfUid;
+    const hint = el('p', 'dim hint', 'Click a lobby to see both teams. ');
+    const lab = el('label'), cb = document.createElement('input'); cb.type = 'checkbox'; cb.id = 'lobMine'; cb.checked = mineOnly;
+    cb.addEventListener('change', async () => { data.settings = Object.assign({}, data.settings, { lobbyMineOnly: cb.checked }); await S.saveSettings(data.settings); renderLobbies(); });
+    lab.appendChild(cb); lab.appendChild(document.createTextNode(' Only lobbies with me'));
+    if (!selfUid) { cb.disabled = true; lab.title = 'Set your player id in Settings first'; }
+    hint.appendChild(lab); box.appendChild(hint);
+    const shown = data.games.filter((g) => !mineOnly || (selfUid && g.players[selfUid])).reverse();
+    if (mineOnly && !shown.length) box.appendChild(el('p', 'dim', 'No saved lobby has you in it yet.'));
+    shown.slice(0, 60).forEach((g) => {
       // one record per saved player; older lobbies lack some fields -> fall back to what we know now
       const rows = Object.keys(g.players).map((uid) => {
         const gp = g.players[uid], p = byUid[uid] || { names: [uid], last: {} }, l = p.last || {};
